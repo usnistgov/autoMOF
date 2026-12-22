@@ -15,7 +15,7 @@ engine = get_engine()
 # esql.react_sample(engine, [4, 0, 2], 8)
 conn = st.connection('MOF_db', type='sql')
 placeholder = st.empty()
-for iterations in range(200):
+for iterations in range(1000):
     conn = st.connection('MOF_db', type='sql')
     fluid_db = esql.create_fluid_db_from_SQL(engine)
     sample_db = esql.create_Cu_BTC_sample_db_from_SQL(engine)
@@ -61,7 +61,7 @@ for iterations in range(200):
         # st.dataframe(sql_query)
         st.write(f"Iterations: {iterations}")
         conn.reset()
-        time.sleep(5)
+        time.sleep(1)
 
 
 

@@ -113,14 +113,11 @@ class SystemDict(dict):
 
     def __setitem__(self, key, value):
         if not self.initializing:
-            if key == 'gripper_occupied':
+            if key == 'gripper_assignment':
                 comp_address = [2, 0, 0] # Gripper address
                 task = None # Placeholder
-                if value == True:
-                    occupancy = "GRIPPER OCCUPIED"
-                else:
-                    occupancy = "Empty"
-                esql.append_component_action(ENGINE, status= None, occupancy= occupancy, 
+
+                esql.append_component_action(ENGINE, status= None, occupancy= value, 
                                              mutex= None, comp_address= comp_address, task_id= task)
 
             elif key == 'gripper_status':

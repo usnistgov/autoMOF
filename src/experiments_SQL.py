@@ -601,10 +601,7 @@ def create_system_db_from_SQL(engine):
                                        .order_by(mst.ComponentActionLog.timestamp.desc())
                                        .where(mst.Component.loc0 == 2, 
                                               mst.ComponentActionLog.occupancy != None)).first()
-        if latest_gripper_occupancy.occupancy == "Empty":
-            system_db["gripper_occupied"] = False
-        else:
-            system_db["gripper_occupied"] = True
+        system_db["gripper_assignment"] = latest_gripper_occupancy.occupancy
 
         latest_gripper_status = session.exec(select(mst.ComponentActionLog).join(mst.Component)
                                        .order_by(mst.ComponentActionLog.timestamp.desc())

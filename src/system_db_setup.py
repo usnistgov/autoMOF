@@ -59,7 +59,7 @@ def create_system_db(add_actions = True):
     for row_array in system_db["right_rack_assignments"]:
         row_array.set_initializing(init_val)
 
-    system_db['gripper_occupied'] = False
+    system_db['gripper_assignment'] = "Empty"
     system_db['clamp_status'] = "Closed"
     system_db['clamp_assignment'] = "Empty"
     # Added

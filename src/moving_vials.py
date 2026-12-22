@@ -250,7 +250,7 @@ def system_using_gripper(system_db):
   gripper_occupied : bool
       Bool for if the gripper is occupied
   """
-  gripper_occupied = system_db["gripper_occupied"]
+  gripper_occupied = system_db["gripper_assignment"]
   return gripper_occupied
 
 def full_gripper_available_check(sample_db, system_db):
@@ -273,7 +273,7 @@ def full_gripper_available_check(sample_db, system_db):
   gripper_occupied = system_using_gripper(system_db)
 
   test1 = any_in_gripper == False
-  test2 = gripper_occupied == False
+  test2 = gripper_occupied == "Empty"
 
   gripper_available = test1 and test2
 
@@ -437,7 +437,7 @@ def Premove_Check_(Sample_ID, destination, sample_db, system_db, c, hot_load_tem
 
   if destination[0] == 2: #If destination is in the gripper
     #TODO check if gripper is occupied
-    gripper_occupied = system_db["gripper_occupied"]
+    gripper_occupied = system_db["gripper_assignment"]
     #TODO get the name of the thing in the gripper
     #TODO find an available zip code in the vial rack
     # if gripper_occupied == True:
@@ -515,7 +515,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(rack_left[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
       mask = system_db["vial_rack_left_array"] == source[2]
       system_db["loaded_rack_left"][mask] = 0 #Tell the system_db that this position is not loaded
@@ -526,7 +526,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(rack_right[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
       mask = system_db["vial_rack_right_array"] == source[2]
       system_db["loaded_rack_right"][mask] = 0 #Tell the system_db that this position is not loaded
@@ -542,7 +542,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
     c.goto_safe(vclamp)
     c.close_gripper()
     system_db['gripper_status'] = "Closed"
-    system_db["gripper_occupied"] = True
+    system_db["gripper_assignment"] = Sample_ID
     sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
     system_db["clamp_assignment"] = "Empty" #Tell the system_db that the clamp is now empty
 
@@ -552,7 +552,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react0[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
       
 
@@ -561,7 +561,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(reactor_1[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     elif source[1] == 2: #If sample is in reactor 2
@@ -569,7 +569,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react2[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     elif source[1] == 3: #If sample is in reactor 3
@@ -577,7 +577,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react3[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     elif source[1] == 4: #If sample is in reactor 4
@@ -585,7 +585,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react4[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     elif source[1] == 5: #If sample is in reactor 5
@@ -593,7 +593,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react5[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     elif source[1] == 6: #If sample is in reactor 6
@@ -601,7 +601,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react6[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     elif source[1] == 7: #If sample is in reactor 7
@@ -609,7 +609,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react7[source[2]])
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
     else:
@@ -624,7 +624,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(centrifuge_load_pos)
       c.close_gripper()
       system_db['gripper_status'] = "Closed"
-      system_db["gripper_occupied"] = True
+      system_db["gripper_assignment"] = Sample_ID
       sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
       system_db["centrifuge"][source[2]]["Assignment"] = "Empty" #Tell the system_db that this location is now empty
   
@@ -638,7 +638,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(rack_left[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([1, 0, destination[2]]) #tell sample_db that it's in the vial rack
       mask = system_db["vial_rack_left_array"] == destination[2]
       system_db["loaded_rack_left"][mask] = 1 #Tell the system_db that this position is now loaded
@@ -648,7 +648,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(rack_right[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([1, 1, destination[2]]) #tell sample_db that it's in the vial rack
       mask = system_db["vial_rack_right_array"] == destination[2]
       system_db["loaded_rack_right"][mask] = 1 #Tell the system_db that this position is now loaded
@@ -660,14 +660,14 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
   if destination[0] == 2: #If destination is in the gripper
     c.close_gripper()
     system_db['gripper_status'] = "Closed"
-    system_db["gripper_occupied"] = True
+    system_db["gripper_assignment"] = Sample_ID
     sample_db[Sample_ID]["Address"] = np.array([2, 0, 0]) #tell sample_db that it's in the gripper
 
   if destination[0] == 3: #If destination is in the clamp
     c.goto_safe(vclamp)
     c.open_gripper()
     system_db['gripper_status'] = "Open"
-    system_db["gripper_occupied"] = False
+    system_db["gripper_assignment"] = "Empty"
     sample_db[Sample_ID]["Address"] = np.array([3, 0, 0]) #tell sample_db that it's in the clamp
     system_db["clamp_assignment"] = Sample_ID #Tell the system_db that the clamp is now has the sample
 
@@ -677,7 +677,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react0[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 0, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 1: #If destination is reactor 1
@@ -685,7 +685,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(reactor_1[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 1, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 2: #If destination is reactor 2
@@ -693,7 +693,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react2[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 2, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 3: #If destination is reactor 3
@@ -701,7 +701,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react3[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 3, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 4: #If destination is reactor 4
@@ -709,7 +709,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react4[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 4, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 5: #If destination is reactor 5
@@ -717,7 +717,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react5[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 5, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 6: #If destination is reactor 6
@@ -725,7 +725,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react6[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 6, destination[2]]) #tell sample_db that it's in the reactor
 
     elif destination[1] == 7: #If destination is reactor 7
@@ -733,7 +733,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       # c.goto_safe(react7[destination[2]])
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = np.array([4, 7, destination[2]]) #tell sample_db that it's in the reactor
 
     else:
@@ -748,7 +748,7 @@ def Move_Sample(Sample_ID, destination, sample_db, system_db, c):
       c.goto_safe(centrifuge_load_pos)
       c.open_gripper()
       system_db['gripper_status'] = "Open"
-      system_db["gripper_occupied"] = False
+      system_db["gripper_assignment"] = "Empty"
       sample_db[Sample_ID]["Address"] = destination #tell sample_db that it's in the centrifuge
       system_db["centrifuge"][source[2]]["Assignment"] = Sample_ID #Tell the system_db that this location is now has the sample
   
