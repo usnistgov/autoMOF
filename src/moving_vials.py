@@ -56,7 +56,7 @@ def assign_sample_to_vial(Sample_ID, sample_db, system_db):
 
       else:
         raise Exception("No available vials")
-
+      
   else:
     raise Exception(f"Sample {Sample_ID} already assigned {current_address}")
   #TODO: push sample db to Cordra
@@ -338,7 +338,8 @@ def Premove_Check_(Sample_ID, destination, sample_db, system_db, c, hot_load_tem
   
   """
   source = sample_db[Sample_ID]["Address"]
-
+  # print("SOURCE: ", source)
+  # print("DESTINATIN: ", destination)
   if all(source == destination): #If the sample is already there, do nothing
     return True
 
@@ -353,7 +354,7 @@ def Premove_Check_(Sample_ID, destination, sample_db, system_db, c, hot_load_tem
       Move_Sample(sample_in_gripper, destination_for_sample, sample_db, system_db, c)
       # raise Exception("Gripper is not available") #TODO replace with wait to allow for parallel sample handling
 
-
+  print("Passed preliminary check")
 
   #Check source readiness
   if source[0] == 1: #If sample is in the vial rack
@@ -372,8 +373,8 @@ def Premove_Check_(Sample_ID, destination, sample_db, system_db, c, hot_load_tem
 
   if source[0] == 4: # if sample is in a reactor
     #check if reactor hat is off
-    hat = system_db['reactor'][source[1]]["Hat Status"]
-    test1 = hat == "Off"
+    hat = system_db['reactor'][source[1]][source[2]]["Hat Status"]
+    test1 = hat == "Resting"
     #TODO take the hat off
     #TODO each position has an indepenedent hat
 
@@ -381,7 +382,7 @@ def Premove_Check_(Sample_ID, destination, sample_db, system_db, c, hot_load_tem
 
     #check if the tempearture is low enough
 
-    temp = system_db['reactor'][source[1]]["Temperature (C)"]
+    temp = system_db['reactor'][source[1]]["Meas. Temperature (C)"]
     if temp == None:
       test2 = True
     elif temp != None:
@@ -458,11 +459,11 @@ def Premove_Check_(Sample_ID, destination, sample_db, system_db, c, hot_load_tem
 
   if destination[0] == 4: #If destination is in a reactor
     #check if reactor hat is off
-    hat = system_db['reactor'][destination[1]]["Hat Status"]
-    test1 = hat == "Off"
+    hat = system_db['reactor'][destination[1]][destination[2]]["Hat Status"]
+    test1 = hat == "Resting"
 
     #check if the tempearture is low enough
-    temp = system_db['reactor'][destination[1]]["Temperature (C)"]
+    temp = system_db['reactor'][destination[1]]["Meas. Temperature (C)"]
     if temp == None:
       test2 = True
     else:

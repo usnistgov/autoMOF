@@ -7,7 +7,6 @@ from .dummy_c9 import tare_balance
 from .im_proc import measure_color
 from .starting_reactors import hold_temp, temp_ramp_up_hold_down, Reactor_ready_check, read_temperature
 from .system_db_setup import machine_key_checkout, machine_key_release
-from .op_launcher import write_db_files
 from pyzbar.pyzbar import decode
 
 from Locator import camera_pos, clamp, home, barcode_pos
@@ -676,11 +675,10 @@ async def Add_fluids(op_df_index, Sample_ID, c, cam, system_db, experiment, new_
   print(f"Op Index {op_df_index} system_db")
   print(system_db["KeyRing"])
   
-
   system_db = await machine_key_checkout(system_db, "Arm&Clamp")
-
+  print("AFTER MACHINE KEY CHECKOUT OP INDEX: ", op_df_index)
   experiment = update_unit_op_sample_status(Sample_ID, experiment, "add_fluids", "Running")
-  
+
   #Read the sample id, determine precusor sources and volumes
   targetcomposition = experiment.find_compositions(Sample_ID)
   fluid_assignments = experiment.exp_fluid_resource_check(Sample_ID)
@@ -694,11 +692,9 @@ async def Add_fluids(op_df_index, Sample_ID, c, cam, system_db, experiment, new_
     c.centrifuge = False
     time.sleep(5) # wait n seconds
     violent_action = Violent_Action_Precheck(c)
-
   #Assign the new sample to the vial
   if new_sample == True:
     initialize_sample(Sample_ID, c, cam, experiment, system_db)
-
 
 
   #Pre-move check
@@ -710,7 +706,6 @@ async def Add_fluids(op_df_index, Sample_ID, c, cam, system_db, experiment, new_
 
   #Move vial to clamp
   Move_Sample(Sample_ID, destination, experiment.sample_db, system_db, c)
-
   #Un-cap
   c.close_clamp()
   system_db["clamp_status"] = "Closed"
@@ -722,7 +717,6 @@ async def Add_fluids(op_df_index, Sample_ID, c, cam, system_db, experiment, new_
   system_db["clamp_status"] = "Open"
   #TODO: push system db to Cordra
 
-
   #Weigh empty vial
   if new_sample == True:
     empty_weight = c.read_steady_scale()
@@ -731,14 +725,12 @@ async def Add_fluids(op_df_index, Sample_ID, c, cam, system_db, experiment, new_
 
   #Tare scale with empty vial
   tare_balance(c)
-
   #Dispense
   weighed_composition = {}
   for fluid in experiment.sample_db[Sample_ID]["Fluid Order"]:
     exp_vol = experiment.sample_db[Sample_ID]["Experiment Volumes (mL)"][fluid]
     Fluid_dispense(fluid, exp_vol, destination, c, experiment.fluid_db, system_db)
     weighed_composition[fluid] = c.read_steady_scale() 
-
   experiment.sample_db[Sample_ID]["Weighed Composition (g)"] = weighed_composition
   #TODO: push sample db to Cordra
 
@@ -752,17 +744,13 @@ async def Add_fluids(op_df_index, Sample_ID, c, cam, system_db, experiment, new_
   c.open_clamp()
   system_db["clamp_status"] = "Open"
   #TODO: push system db to Cordra
-    
   #Move to vial rack
   destination = destination = find_open_vial_rack_addresses(system_db)
   Move_Sample(Sample_ID, destination, experiment.sample_db, system_db, c)
-
   system_db = machine_key_release(system_db, "Arm&Clamp")
   experiment = update_unit_op_sample_status(Sample_ID, experiment, "add_fluids", "Completed")
-
   print(f"Finished Op Index {op_df_index}")
   print(experiment.unit_ops_df)
-  write_db_files(system_db, experiment)
   return system_db
 
 def Measure_color(Sample_ID, c, system_db, experiment):
@@ -826,9 +814,7 @@ async def Preheat_reactor(op_df_index,reactor, target_temperature, c, t, system_
 
   #Is the reactor key available?
   system_db = await machine_key_checkout(system_db, f"Reactor_{reactor}")
-
   hold_temp(t, reactor, target_temperature)
-
   #update the system db to capture the set temperature. 
   system_db["reactor"][reactor]["Set Temperature (C)"] = target_temperature
   #TODO: push system db to Cordra
@@ -852,9 +838,9 @@ async def Preheat_reactor(op_df_index,reactor, target_temperature, c, t, system_
   for idx, row in sub_df.iterrows():
       #Find the interval between the current start time and this row's start time
       interval = row["Start Time (Ds)"] - start_time
-      
+      print("SLEEP TIME: ", (interval // 10))
       await asyncio.sleep(interval * 10) #Sleep for that time (converted to seconds)
-      # await asyncio.sleep(interval) # For quick simulations sleep for 1/10 time
+      # await asyncio.sleep(interval // 10) # For quick simulations sleep for 1/100 time
       #Add that sample to the list of released samples
       released_samples.append(row["Sample Name"])
       print(f"Release Sample {released_samples}")
@@ -863,14 +849,10 @@ async def Preheat_reactor(op_df_index,reactor, target_temperature, c, t, system_
 
       #Set the new start time to this row's start time
       start_time = row["Start Time (Ds)"] 
-
   df.loc[pre_heat_index, "Status"] = "Completed"
-
   system_db = machine_key_release(system_db, f"Reactor_{reactor}")
-
   print(f"Finished Op Index {op_df_index}")
   print(experiment.unit_ops_df)
-  write_db_files(system_db, experiment)
   return system_db, experiment
 
 
@@ -901,7 +883,6 @@ async def Move_to_reactor(op_df_index, Sample_ID, c, system_db, experiment, dest
   """
   print(f"Op Index {op_df_index}_sub 1 system_db")
   print(system_db["KeyRing"])
- 
 
   #Pre-move check
   Premove_Check_(Sample_ID, destination, experiment.sample_db, system_db, c)
@@ -942,16 +923,13 @@ async def Move_from_reactor(op_df_index, Sample_ID, c, system_db, experiment):
   """
   print(f"Op Index {op_df_index}_sub 3 system_db")
   print(system_db["KeyRing"])
-
   destination = find_open_vial_rack_addresses(system_db)
-
 
   #Pre-move check
   Premove_Check_(Sample_ID, destination, experiment.sample_db, system_db, c)
 
   #Move vial to vial rack
   Move_Sample(Sample_ID, destination, experiment.sample_db, system_db, c)
-
   c.goto_safe(home)
 
   print(f"Finished Op Index {op_df_index} sub 3")
@@ -1025,12 +1003,14 @@ async def Start_reaction(op_df_index, Sample_ID, c, t, system_db, experiment, en
   #Seconds before the ending to consider nearing the end
   time_nearing_end = np.min([4 * 60, 0.1 * reaction_time]) # 4 min or 10% of reaction time, whatever's smaller
   await asyncio.sleep(reaction_time * 60 - time_nearing_end) #Wait for reaction_time (converted to seconds)
-  
+  # await asyncio.sleep(100) # Dummy sleep to allow for quick simulation
+
   #Update the unit_ops_df
   experiment = update_unit_op_sample_status(Sample_ID, experiment, "react", "Ending")
   print(f"Nearing End of react {Sample_ID}")
   print(experiment.unit_ops_df)
   await asyncio.sleep(time_nearing_end) #Wait rest of the time
+  # await asyncio.sleep(100) # Dummy sleep to allow for quick simulation 
 
   print(f"Finished Op Index {op_df_index} sub 2")
   print(experiment.unit_ops_df)
@@ -1120,19 +1100,19 @@ async def React(op_df_index,Sample_ID, c, t, system_db, experiment):
   
   #Update the unit_ops_df
   experiment = update_unit_op_sample_status(Sample_ID, experiment, "react", "Running")
-
+  print("FINISHED UPDATE UNIT OP")
   #Move sample to reactor
   system_db = await Move_to_reactor(op_df_index,Sample_ID, c, system_db, experiment, destination)
+  print("FINISHED MOVE TO REACTOR")
   # Release Key for Arm&Clamp
   system_db = machine_key_release(system_db, "Arm&Clamp")
-  write_db_files(system_db, experiment)
-
+  print("FINISHED MACHINE KEY RELEASE")
   #Start the reaction
   system_db = await Start_reaction(op_df_index,Sample_ID, c, t, system_db, experiment)
-  write_db_files(system_db, experiment)
-  
+  print("FINISHED START REACTION")
   #Move sample from the reactor
   system_db = await machine_key_checkout(system_db, "Arm&Clamp")
+
   system_db = await Move_from_reactor(op_df_index, Sample_ID, c, system_db, experiment)
 
   #Release the Keys for Arm&Clamp and Reactor Postion
@@ -1143,7 +1123,7 @@ async def React(op_df_index,Sample_ID, c, t, system_db, experiment):
   experiment = update_unit_op_sample_status(Sample_ID, experiment, "react", "Completed")
   print(f"Finished Op Index {op_df_index}")
   print(experiment.unit_ops_df)
-  write_db_files(system_db, experiment)
+
   return system_db, experiment, sample_ready, reactor_preheated 
 
 
@@ -1261,8 +1241,6 @@ async def Centrifuge(op_df_index, Sample_ID, c, system_db, experiment, op_name):
   #Update the unit_ops_df
   experiment = update_unit_op_sample_status(Sample_ID, experiment, op_name, "Loaded")
 
-  write_db_files(system_db, experiment)
-
   #Wait for the centrifuge to complete
   sample_spun = await centrifuge_unload_dependency(Sample_ID, experiment, op_name)
 
@@ -1274,7 +1252,7 @@ async def Centrifuge(op_df_index, Sample_ID, c, system_db, experiment, op_name):
 
   #Update the unit_ops_df
   experiment = update_unit_op_sample_status(Sample_ID, experiment, op_name, "Complete")
-  write_db_files(system_db, experiment)
+
   print(f"Finished Op Index {op_df_index}")
   print(experiment.unit_ops_df)
   return system_db, experiment
@@ -1308,7 +1286,8 @@ async def Global_Centrifuge(op_df_index, samples, c, system_db, experiment, op_n
   c.centrifuge_start()
 
   await asyncio.sleep(duration)
-
+  # await asyncio.sleep(100) # Dummy sleep to allow for quick simulation
+  
   c.centrifuge_stop()
 
   system_db = await machine_key_release(system_db, "Centrifuge")
@@ -1318,7 +1297,6 @@ async def Global_Centrifuge(op_df_index, samples, c, system_db, experiment, op_n
     # Update the status of the sample in the experiment to "Spun" for the specified unit operation
     experiment = update_unit_op_sample_status(Sample_ID, experiment, op_name, "Spun")
 
-  write_db_files(system_db, experiment)
   print(f"Finished Op Index {op_df_index}")
   print(experiment.unit_ops_df)
   return system_db, experiment

@@ -13,6 +13,7 @@ class dummy_c9():
                   5 : {"volume" : 10},
                   6 : {"volume" : 10},
                   7 : {"volume" : 10}}
+    self.sim = True
 
   def zero_scale(self):
     pass
@@ -39,6 +40,9 @@ class dummy_c9():
     pass
 
   def close_gripper(self):
+    pass
+
+  def cap(self, revs, torque_thresh):
     pass
 
   def uncap(self):

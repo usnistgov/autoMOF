@@ -62,7 +62,7 @@ class ComponentActionLog(SQLModel, table= True):
     timestamp: datetime = Field(default_factory= lambda: datetime.now(UTC), index= True)
     status: str | None = Field(index = True)
     occupancy: str | None = Field(index = True)
-    mutex: str = Field(index = True)
+    mutex: str | None = Field(index = True)
 
     component_id: int = Field(foreign_key= "component.id")
     component: Component = Relationship(back_populates= "comp_actions")
@@ -94,15 +94,15 @@ class LabTelemetry(SQLModel, table= True):
 class SampleInfo(SQLModel, table= True):
     id: int | None = Field(default = None, primary_key = True)
     sample_id: str = Field(index = True) # Contains the 4 letter id for the single sample to be sythesized.
-    barcode: str = Field(index = True)
+    barcode: int = Field(index = True)
     formula: str
     batch_id: int = Field(index = True)
     empty_weight: float | None = Field(default = None) # Will get updated when empty weight is measured
     #status: str # Could potentially be a pointer to the active status instead?
-    target_reaction_time: float
-    target_reaction_temp: float
+    target_reaction_time: float | None
+    target_reaction_temp: float | None
 
-    component_id: int = Field(foreign_key = "component.id")
+    component_id: int | None = Field(foreign_key = "component.id")
     component_location: Component = Relationship(back_populates= "samples")
     fluid_links: list[FluidConfigSampleInfoLink] = Relationship(back_populates= "sample")
     sample_locations: list["SampleLocation"] = Relationship(back_populates= "sample")
@@ -149,7 +149,7 @@ class TaskSchedule(SQLModel, table= True):
     task_id: str
     task_type: str
     duration: float
-    reactor: str | None
+    reactor: int | None
     target_temp: float | None
     start_time_Ds: float = Field(index = True)
     end_time_Ds: float = Field(index = True)

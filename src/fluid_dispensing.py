@@ -1,7 +1,7 @@
 
 from .pipette_traking import get_next_pipette_tip, pip_rem
 from .Locator_supplemental import zip_to_locator, zip_to_pipette_z, waste_disposal_offset
-import north.n9_kinematics as n9
+# import north.n9_kinematics as n9
 from Locator import home
 
 from Locator import p_rack_right
@@ -80,8 +80,10 @@ def Pipette_Fluid(fluid, vol, source, destination, c, fluid_db, system_db, new_p
 
 def current_pump_vol(c, pump_num):
     #Find the volume currently in the syringe pump
-    
-    vol = c.pumps[pump_num]['volume'] * c.pumps[pump_num]['pos'] / n9.PUMP_MAX_COUNTS
+    if c.sim == True:
+      vol = c.pumps[pump_num]['volume']
+    else:
+      vol = c.pumps[pump_num]['volume'] * c.pumps[pump_num]['pos'] / n9.PUMP_MAX_COUNTS
     
     return vol
     
@@ -96,7 +98,6 @@ def Syringe_Pump_Fluid(fluid, vol, source, c, fluid_db, waste = False):
 
   pump_num = source[1] # Get the pump number from the zip code
   syringe_vol = c.pumps[pump_num]['volume'] # Get the volume of that syringe pump
-  
 
   carousel_pos = zip_to_locator(source)
   c.goto_safe(home)
@@ -111,7 +112,7 @@ def Syringe_Pump_Fluid(fluid, vol, source, c, fluid_db, waste = False):
 
     else:
       c.move_carousel(carousel_pos[0], carousel_pos[1])
-      
+
     current_vol = current_pump_vol(c, pump_num)
 
     c.set_pump_valve(pump_num, c.PUMP_VALVE_RIGHT) # Set the pump valve draw fluid

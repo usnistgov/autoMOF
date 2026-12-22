@@ -25,13 +25,19 @@ np.random.seed(seed)
 example = Cu_BTC(initial_samples = 8, batch_size = 4)
 batch_id = 0
 engine = esql.initialize_SQL_tables()
+print("GENERATED FLUID DATABASE: ", example.fluid_db)
+print("KEYS: ", example.fluid_db.keys())
 esql.initialize_component_table(engine)
 esql.initialize_fluids(engine, example.fluid_db, batch_id)
 esql.initialize_component_actions(engine)
 esql.initialize_session_history(engine, batch_id)
 esql.initialize_lab_telemetry(engine)
 esql.create_new_batch(engine, example.sample_db, batch_id)
-
+fluid_keys = example.fluid_db.keys()
+for key in fluid_keys:
+    example.fluid_db[key].set_engine(engine)
+    example.fluid_db[key].set_initializing(False)
+example.fluid_db["Cu Solution"]["Purged"] = False
 generated_sample_database = esql.create_Cu_BTC_sample_db_from_SQL(engine)
 # print("\nORIGINAL SAMPLE DB: ", example.sample_db)
 # print("\nGENERATED SAMPLE DB: ", generated_sample_database)
@@ -89,7 +95,7 @@ end_time *= 1/60 #hours
 end_time *= 1/24 #days
 print("end_time (days) =", end_time)
 
-unit_ops_df.to_csv("SQL Files/unitOps.csv")
+# unit_ops_df.to_csv("SQL Files/unitOps.csv")
 esql.initialize_task_schedules(engine, unit_ops_df)
 esql.initialize_task_actions(engine)
 esql.initialize_reactor_telemetry(engine)
@@ -101,8 +107,8 @@ sub_df = unit_ops_df[unit_ops_df["Status"] == "To Do"]
 sub_sub_df = sub_df[["index", "Sample Name", "UnitOP", "Duration (Ds)", "Reactor", "Reactor Temperature (C)", "Batch Number", "Status"]]
 
 incomplete_unitops_df = unit_ops_df[unit_ops_df["Status"] != "Completed"] 
-sub_df.to_csv("SQL Files/toDoUnitops.csv")
-incomplete_unitops_df.to_csv("SQL Files/incompleteUnitops.csv")
+# sub_df.to_csv("SQL Files/toDoUnitops.csv")
+# incomplete_unitops_df.to_csv("SQL Files/incompleteUnitops.csv")
 
 example_2 = Cu_BTC(initial_samples = 8, batch_size = 4)
 batch_id = 1
@@ -147,10 +153,10 @@ esql.initialize_task_actions(engine)
 esql.initialize_reactor_telemetry(engine)
 
 esql.start_reactor(engine, reactor_address= [4, 0, None], task_id_num= 1)
-esql.react_sample(engine, reactor_address= [4, 0, 1], task_id_num= 7)
-esql.start_reactor(engine, reactor_address= [4, 0, None], task_id_num= 7)
-system_db_from_SQL = esql.create_system_db_from_SQL(engine)
-print("\nSYSTEM DB REACTOR FROM SQL: ", system_db_from_SQL["reactor"])
+esql.react_sample(engine, reactor_address= [4, 0, 1], task_id_num= 6)
+esql.start_reactor(engine, reactor_address= [4, 0, None], task_id_num= 6)
+# system_db_from_SQL = esql.create_system_db_from_SQL(engine)
+# print("\nSYSTEM DB REACTOR FROM SQL: ", system_db_from_SQL["reactor"])
 
 # generated_sample_database = esql.create_Cu_BTC_sample_db_from_SQL(engine)
 # print("\nORIGINAL SAMPLE DB: ", example.sample_db)
@@ -163,11 +169,11 @@ print("\nSYSTEM DB REACTOR FROM SQL: ", system_db_from_SQL["reactor"])
 # combined_fluid_db = {"Batch 0" : example.fluid_db, "Batch 1" : example_2.fluid_db}
 # print("COMBINED FLUID DB: ", combined_fluid_db)
 
-generated_reactor_df = esql.create_reactor_db_from_SQL(engine)
-print("Generated Reactor df: ", generated_reactor_df)
+# generated_reactor_df = esql.create_reactor_db_from_SQL(engine)
+# print("Generated Reactor df: ", generated_reactor_df)
 
-generate_unitops_df = esql.create_unitops_db_from_SQL(engine)
-generate_unitops_df.to_csv("SQL Files/generatedUnitOps.csv")
+# generate_unitops_df = esql.create_unitops_db_from_SQL(engine)
+# generate_unitops_df.to_csv("SQL Files/generatedUnitOps.csv")
 '''
 write_directory = "."
 suffix = "re-schedule"

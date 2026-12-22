@@ -1,10 +1,10 @@
 import numpy as np
 import pandas as pd
 import src.sql_tables as mst
-import src.system_db_setup
+# import src.system_db_setup
 from sqlmodel import Session, select
 from sqlalchemy import func # For getting max and min values from a table
-from src.experiments import Cu_BTC
+# from src.experiments import Cu_BTC # Only necessary for running tests from main().
 
 CAMPAIGN_ID = "Campaign 1"
 # BATCH_ID = "Batch 1"
@@ -14,6 +14,10 @@ def initialize_SQL_tables():
     sqlite_file_name = "SQL Files/MOF_database1.db"
     engine = mst.start_engine(sqlite_file_name)
     mst.create_db_and_tables(engine)
+    return engine
+
+def open_SQL_tables(stqlite_file_name):
+    engine = mst.start_engine(stqlite_file_name)
     return engine
 
 def initialize_component_table(engine, num_reactors = 8, positions_per_reactor = 4, positions_in_centrifuge = 6, 
@@ -86,32 +90,86 @@ def initialize_fluids(engine, fluid_db, batch_id):
         fluid_names = fluid_db.keys()
         for key in fluid_names:
             fluid = fluid_db[key]
-            existing_fluid = session.exec(select(mst.FluidConfig).where(
-                mst.FluidConfig.name == fluid["Fluid Name"])).first()
-            # Check if fluid already exists
-            if existing_fluid == None:
-                address = fluid["Address"]
-                comp_name = f"Syringe_Pump_{address[1]}"
-                pump = mst.Component(name= comp_name, loc0= int(address[0]), 
-                                     loc1= int(address[1]), loc2= int(address[2])) 
-                if "Concentration (mol/L)" in fluid:
-                    concentration = fluid["Concentration (mol/L)"]
-                else:
-                    concentration = None
-                fluid_config = mst.FluidConfig(key= key, name= fluid["Fluid Name"],
-                                               batch_id= batch_id,  
-                                               formula= "PLACEHOLDER", 
-                                               empty_thresh= fluid["Empty threshold"], 
-                                               purge_volume= fluid["Purg Vol."], 
-                                               concentration=  concentration, component= pump)
-                fluid_event = mst.FluidEventLog(purge_status= fluid["Purged"], 
-                                                volume= fluid["Volume (mL)"], fluid= fluid_config)
-                session.add(fluid_event)
+            address = fluid["Address"]
+            comp_name = f"Syringe_Pump_{address[1]}"
+            pump = mst.Component(name= comp_name, loc0= int(address[0]), 
+                                    loc1= int(address[1]), loc2= int(address[2])) 
+            if "Concentration (mol/L)" in fluid:
+                concentration = fluid["Concentration (mol/L)"]
+            else:
+                concentration = None
+            fluid_config = mst.FluidConfig(key= key, name= fluid["Fluid Name"],
+                                            batch_id= batch_id,  
+                                            formula= "PLACEHOLDER", 
+                                            empty_thresh= fluid["Empty threshold"], 
+                                            purge_volume= fluid["Purg Vol."], 
+                                            concentration=  concentration, component= pump)
+            fluid_event = mst.FluidEventLog(purge_status= fluid["Purged"], 
+                                            volume= fluid["Volume (mL)"], fluid= fluid_config)
+            session.add(fluid_event)
+        session.commit()
+
+
+def initialize_arm_clamp_actions(engine):
+    with Session(engine) as session:
+        gripper = session.exec(select(mst.Component).where(mst.Component.loc0 == 2)).one()
+        gripper_action = mst.ComponentActionLog(status= "Open", occupancy= "Empty", 
+                                                  mutex= "Available", component= gripper)  
+        session.add(gripper_action)
+        clamp = session.exec(select(mst.Component).where(mst.Component.loc0 == 3)).one()
+        clamp_action = mst.ComponentActionLog(status= "Open", occupancy= "Empty", 
+                                                  mutex= "Available", component= clamp) 
+        session.add(clamp_action)
+        session.commit() 
+
+
+def initialize_vial_rack_actions(engine, vial_racks = "left", empty_rack_left_indexes = [], empty_rack_right_indexes = []):
+    with Session(engine) as session:
+        vial_rack_left = session.exec(select(mst.Component).where(mst.Component.loc0 == 1, 
+                                                                  mst.Component.loc1 == 0))
+        vial_rack_right = session.exec(select(mst.Component).where(mst.Component.loc0 == 1, 
+                                                                   mst.Component.loc1 == 1))
+        if vial_racks == "left":
+            left_occupancy = "Unassigned"
+            right_occupancy = "Empty"
+        elif vial_racks == "right":
+            left_occupancy = "Empty"
+            right_occupancy = "Unassigned"
+        elif vial_racks == "both":
+            left_occupancy = "Unassigned"
+            right_occupancy = "Unassigned"
+        else:
+            Exception("Incorrect vial_racks variable assignment.")
+        
+        for position in vial_rack_left:
+            if position.loc2 in empty_rack_left_indexes:
+                component_action = mst.ComponentActionLog(status= None, occupancy= "Empty", 
+                                                          mutex= "Occupied", component= position)   
+            else: 
+                component_action = mst.ComponentActionLog(status= None, occupancy= left_occupancy, 
+                                                        mutex= "Occupied", component= position)
+            session.add(component_action)
+        
+        for position in vial_rack_right:
+            if position.loc2 in empty_rack_right_indexes:
+                component_action = mst.ComponentActionLog(status= None, occupancy= "Empty", 
+                                                          mutex= "Occupied", component= position)   
+            else: 
+                component_action = mst.ComponentActionLog(status= None, occupancy= right_occupancy, 
+                                                        mutex= "Occupied", component= position)
+            session.add(component_action)
+
         session.commit()
 
 def initialize_component_actions(engine):
+    # Helper function calls.
+    initialize_vial_rack_actions(engine)
+    initialize_arm_clamp_actions(engine)
     with Session(engine) as session:
-        components = session.exec(select(mst.Component))
+        components = session.exec(select(mst.Component).where(mst.Component.loc0 != 1, 
+                                                              mst.Component.loc0 != 2, 
+                                                              mst.Component.loc0 != 3, 
+                                                              mst.Component.loc0 != 4))
         for c in components:
             component_action = mst.ComponentActionLog(status= None, occupancy= "Empty", 
                                                       mutex= "Available", component= c)
@@ -147,7 +205,7 @@ def create_new_batch(engine, sample_db, batch_id):
             component = session.exec(select(mst.Component).where(mst.Component.loc0 == int(sample_address[0]),
                                                                 mst.Component.loc1 == int(sample_address[1]),
                                                                 mst.Component.loc2 == int(sample_address[2]))).one()
-            sample_info= mst.SampleInfo(sample_id= sample["Sample ID"], barcode= "PLACEHOLDER", 
+            sample_info= mst.SampleInfo(sample_id= sample["Sample ID"], barcode= -1, 
                                         formula= "PLACEHOLDER", batch_id= batch_id, 
                                         target_reaction_time= sample["Reaction Time (min)"],
                                         target_reaction_temp= sample["Temperature (C)"],
@@ -156,12 +214,13 @@ def create_new_batch(engine, sample_db, batch_id):
             location = component.name
             location_log = mst.SampleLocation(sample= sample_info, component_location= component)
             session.add(location_log)
-            print("Sample Name: ", sample["Sample ID"])
+            # print("Sample Name: ", sample["Sample ID"])
             fluid_order = sample["Fluid Order"]
-            print("Fluid Order: ", fluid_order)
+            # print("Fluid Order: ", fluid_order)
             idx = 0
             for fluid in fluid_order:
-                statement = select(mst.FluidConfig).where(mst.FluidConfig.key == fluid)
+                statement = select(mst.FluidConfig).where(mst.FluidConfig.key == fluid, 
+                                                          mst.FluidConfig.batch_id == batch_id)
                 fluid_config = session.exec(statement).one()
 
                 concentration_key = f"Target {fluid} Concentration (mol/L)"
@@ -178,6 +237,19 @@ def create_new_batch(engine, sample_db, batch_id):
                 idx += 1
         session.commit()
 
+def create_new_balasts(engine, batch_id, num_balasts = 3):
+    with Session(engine) as session:
+        for idx in range(num_balasts):
+            # Adding each balast as a sample without target reaction time and temp.
+            # Component location also set to None since it will be initialized by auto updating in system_db.
+            balast_info= mst.SampleInfo(sample_id= f"Balast_{idx}", barcode= -1, 
+                                formula= "PLACEHOLDER", batch_id= batch_id, 
+                                target_reaction_time= None,
+                                target_reaction_temp= None,
+                                component_location= None)
+            session.add(balast_info)
+        session.commit()
+
 def initialize_sample_locations(engine):
     with Session(engine) as session:
         samples = session.exec(select(mst.SampleInfo))
@@ -190,8 +262,8 @@ def initialize_sample_locations(engine):
 def initialize_reactor_use(engine, reactor_df, batch_id):
     with Session(engine) as session:
         for row_idx in range(len(reactor_df.index)):
-            print("ROW IDX: ", row_idx)
-            print("reactor_df[Reactor][row idx]: ", reactor_df["Reactor"][row_idx])
+            # print("ROW IDX: ", row_idx)
+            # print("reactor_df[Reactor][row idx]: ", reactor_df["Reactor"][row_idx])
             reactor_name = f"Reactor_{reactor_df["Reactor"][row_idx]}"
             reactor_component = session.exec(select(mst.Component).where(mst.Component.name == reactor_name)).one()
             reactor_use = mst.ReactorUse(batch_id= batch_id, 
@@ -201,7 +273,7 @@ def initialize_reactor_use(engine, reactor_df, batch_id):
             idx = 0
             for duration, temperature in zip(reactor_df["Reactor Use (Ds)"][row_idx], 
                                              reactor_df["Reactor Temperature (C)"][row_idx]):
-                print("Reaction use (Ds): ", reactor_df["Reactor Use (Ds)"][row_idx])
+                # print("Reaction use (Ds): ", reactor_df["Reactor Use (Ds)"][row_idx])
                 scheduled_reaction = mst.ReactionInstance(order= idx, reaction_duration= duration, 
                                                             reaction_temperature= temperature, 
                                                             reactor= reactor_use)
@@ -245,13 +317,18 @@ def initialize_task_schedules(engine, unit_ops_df):
             else:
                 Exception("Sample is None for non pre heating task.")
 
+            if unit_ops_df["Reactor"][row_idx] == None:
+                reactor = None
+            else:
+                reactor = int(unit_ops_df["Reactor"][row_idx])
+
             scheduled_task = mst.TaskSchedule(campaign_id= CAMPAIGN_ID, job_id= "PLACEHOLDER UNIQUE STRING",
                                               job_type= job_type, 
                                               batch_id= unit_ops_df["Batch Number"][row_idx], 
                                               task_id= "PLACEHOLDER UNIQUE STRING", 
                                               duration= unit_ops_df["Duration (Ds)"][row_idx], 
                                               task_type= task_type,  
-                                              reactor= unit_ops_df["Reactor"][row_idx], 
+                                              reactor= reactor, 
                                               target_temp= unit_ops_df["Reactor Temperature (C)"][row_idx], 
                                               start_time_Ds= unit_ops_df["Start Time (Ds)"][row_idx], 
                                               end_time_Ds= unit_ops_df["End Time (Ds)"][row_idx], 
@@ -285,7 +362,10 @@ def append_component_action(engine, status, occupancy, mutex, comp_address, task
         component = session.exec(select(mst.Component).where(mst.Component.loc0 == comp_address[0], 
                                                              mst.Component.loc1 == comp_address[1], 
                                                              mst.Component.loc2 == comp_address[2])).one()
-        task_schedule = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.id == task_id)).one()
+        if task_id != None:
+            task_schedule = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.id == task_id)).one()
+        else:
+            task_schedule = None
         component_action = mst.ComponentActionLog(status= status, occupancy= occupancy, mutex= mutex, 
                                                   component= component, task_schedule= task_schedule)
         session.add(component_action)
@@ -312,10 +392,23 @@ def update_session_end(engine, campaign_id, batch_id, batch_status, end_time, en
 def append_sample_location(engine, component_name, sample_id, task_id):
     with Session(engine) as session:
         sample = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)).one()
-        task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.task_id == task_id)).one()
+        task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.id == task_id)).one()
         component = session.exec(select(mst.Component).where(mst.Component.name == component_name)).one()
+        sample.component_location = component
+        session.add(sample)
         sample_location = mst.SampleLocation(sample= sample, task_schedule= task, component_location= component)
         session.add(sample_location)
+        session.commit()
+
+def append_balast_location(engine, component_name, balast_id):
+    with Session(engine) as session:
+        balast = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == balast_id)).one()
+        task = None
+        component = session.exec(select(mst.Component).where(mst.Component.name == component_name)).one()
+        balast.component_location = component
+        session.add(balast)
+        balast_location = mst.SampleLocation(sample= balast, task_schedule= task, component_location= component)
+        session.add(balast_location)
         session.commit()
 
 def check_out_pipette(engine, pipette_index, task_id):
@@ -324,8 +417,10 @@ def check_out_pipette(engine, pipette_index, task_id):
                                                            mst.Component.loc2 == pipette_index)).one()
         if task_id != None:
             task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.task_id == task_id)).one()
+        else:
+            task = None
         check_out_action = mst.ComponentActionLog(status= None, occupancy= None, mutex= "Occupied", 
-                                                  component= pipette)#, task_schedule = task)
+                                                  component= pipette, task_schedule = task)
         session.add(check_out_action)
         session.commit()
 
@@ -335,23 +430,38 @@ def check_out_needle(engine, needle_index, task_id):
                                                            mst.Component.loc2 == needle_index)).one()
         if task_id != None:
             task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.task_id == task_id)).one()
+        else:
+            task = None
         check_out_action = mst.ComponentActionLog(status= None, occupancy= None, mutex= "Occupied", 
-                                                  component= pipette)#, task_schedule = task)
+                                                  component= pipette, task_schedule = task)
         session.add(check_out_action)
         session.commit()
 
 def update_vial_rack(engine, address, task_id, occupancy, mutex):
     with Session(engine) as session:
         component = session.exec(select(mst.Component).where(mst.Component.loc0 == 1, 
-                                                             mst.Component.loc1 == address[1], 
-                                                             mst.Component.loc2 == address[2])).one()
+                                                             mst.Component.loc1 == int(address[1]), 
+                                                             mst.Component.loc2 == int(address[2]))).one()
+        print("Update vial rack component name: ", component.name)
         if task_id != None:
-            task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.task_id == task_id))
+            task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.task_id == task_id)).one()
         else:
             task = None
         vial_rack_action = mst.ComponentActionLog(status= None, occupancy= occupancy, mutex= mutex, 
                                                   component= component, task_schedule= task)
         session.add(vial_rack_action)
+        session.commit()
+
+def update_key_ring(engine, component_name, task_id, mutex):
+    with Session(engine) as session:
+        component = session.exec(select(mst.Component).where(mst.Component.name == component_name)).one()
+        if task_id != None:
+            task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.task_id == task_id)).one()
+        else:
+            task = None
+        key_ring_update = mst.ComponentActionLog(status= None, occupancy= None, mutex= mutex, 
+                                                 component= component, task_schedule= task)
+        session.add(key_ring_update)
         session.commit()
 
 def react_sample(engine, reactor_address, task_id_num):
@@ -375,6 +485,14 @@ def react_sample(engine, reactor_address, task_id_num):
         else:
             Exception("Wrong address for reactor")
 
+def append_task_status_update(engine, task_id, status):
+    with Session(engine) as session:
+        task = session.exec(select(mst.TaskSchedule).where(mst.TaskSchedule.id == task_id)).one()
+        task_action = mst.TaskAction(task_status= status, sample= task.sample, 
+                                     component= task.component, task_schedule= task)
+        session.add(task_action)
+        session.commit()
+
 def start_reactor(engine, reactor_address, task_id_num):
     with Session(engine) as session:
         # sample = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)).one()
@@ -393,10 +511,39 @@ def start_reactor(engine, reactor_address, task_id_num):
         else:
             Exception("Wrong address for reactor")
 
+def set_empty_weight(engine, empty_weight, sample_id):
+    with Session(engine) as session:
+        sample = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)).one()
+        sample.empty_weight = empty_weight
+        session.add(sample)
+        session.commit()
+
+def set_weighed_compositions(engine, weights, sample_id):
+    with Session(engine) as session:
+        sample = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)).one()
+        fluid_names = weights.keys()
+        for key in fluid_names:
+            fluid = session.exec(select(mst.FluidConfig).where(mst.FluidConfig.key == key)).one()
+            fluid_sample_link = session.exec(select(mst.FluidConfigSampleInfoLink)
+                                             .where(mst.FluidConfigSampleInfoLink.sample_id == sample.id, 
+                                                    mst.FluidConfigSampleInfoLink.fluid_id == fluid.id)).one()
+            mst.FluidConfigSampleInfoLink.measured_weight
+            fluid_sample_link.measured_weight = weights[key]
+            session.add(fluid_sample_link)
+        session.commit()
+
+def set_barcode(engine, barcode, sample_id):
+    with Session(engine) as session:
+        sample = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)).one()
+        mst.SampleInfo.barcode
+        sample.barcode = barcode
+        session.add(sample)
+        session.commit()
+
 def create_system_db_from_SQL(engine):
     with Session(engine) as session:
-        from src.system_db_setup import system_db
-
+        from src.system_db_setup import create_system_db
+        system_db = create_system_db(add_actions= False)
         # If a pipette or needle component is set to occupied, then it must have been used and disposed of.
         pipette_uses = session.exec(select(mst.ComponentActionLog).join(mst.Component)
                                     .where(mst.Component.loc0 == 8, mst.ComponentActionLog.mutex == "Occupied"))
@@ -423,70 +570,128 @@ def create_system_db_from_SQL(engine):
                 Exception("WARNING, ASSIGNED THE SAME NEEDLE TWICE IN SQL")
 
         # Use the ComponentActionLog table to create the loaded_rack and rack_assignments arrays for the vials
-        rack_movements = session.exec(select(mst.ComponentActionLog).join(mst.Component)
-                                      .order_by(mst.ComponentActionLog.timestamp).where(mst.Component.loc0 == 1))
-        for move in rack_movements:
-            rack_index = move.component.loc2
-            # Check if left or right vial rack
-            if move.component.loc1 == 0:
-                # Get the indices of the vial in the rack arrays
-                indices = np.where(system_db["vial_rack_left_array"] == rack_index)
-                if move.occupancy == "Empty":
-                    system_db["loaded_rack_left"][indices] = 0
-                    system_db["left_rack_assignments"][indices] = move.occupancy
+        vial_racks = session.exec(select(mst.Component).where(mst.Component.loc0 == 1))
+        for position in vial_racks:
+            if position.loc1 != None:
+                latest_occupancy = session.exec(select(mst.ComponentActionLog)
+                                                .order_by(mst.ComponentActionLog.timestamp.desc())
+                                                .where(mst.ComponentActionLog.component_id == position.id, 
+                                                       mst.ComponentActionLog.occupancy != None)).first()
+                if latest_occupancy.occupancy == "Empty":
+                    loaded_rack_value = 0
                 else:
-                    system_db["loaded_rack_left"][indices] = 1
-                    system_db["left_rack_assignments"][indices] = move.occupancy
-            else:
-                indices = np.where(system_db["vial_rack_right_array"] == rack_index)
-                if move.occupancy == "Empty":
-                    system_db["loaded_rack_right"][indices] = 0
-                    system_db['right_rack_assignments'][indices] = move.occupancy
+                    loaded_rack_value = 1
+                
+                if position.loc1 == 0:
+                    rack_index = position.loc2
+                    index = np.where(system_db["vial_rack_left_array"] == rack_index)
+                    # Calling index[_][0] because np.where will only ever find one index matching the rack index.
+                    system_db["loaded_rack_left"][index[0][0]][index[1][0]] = loaded_rack_value
+                    system_db["left_rack_assignments"][index[0][0]][index[1][0]] = latest_occupancy.occupancy
+
                 else:
-                    system_db["loaded_rack_right"][indices] = 1
-                    system_db['right_rack_assignments'][indices] = move.occupancy
+                    rack_index = position.loc2
+                    index = np.where(system_db["vial_rack_right_array"] == rack_index)
+                    system_db["loaded_rack_right"][index[0][0]][index[1][0]] = loaded_rack_value
+                    system_db["right_rack_assignments"][index[0][0]][index[1][0]]= latest_occupancy.occupancy
+                
 
         # Use the ComponentActionLog to update the gripper_occupied status.
-        latest_gripper_action = session.exec(select(mst.ComponentActionLog).join(mst.Component)
+        latest_gripper_occupancy = session.exec(select(mst.ComponentActionLog).join(mst.Component)
                                        .order_by(mst.ComponentActionLog.timestamp.desc())
-                                       .where(mst.Component.loc0 == 2)).first()
-        if latest_gripper_action.occupancy == "Empty":
+                                       .where(mst.Component.loc0 == 2, 
+                                              mst.ComponentActionLog.occupancy != None)).first()
+        if latest_gripper_occupancy.occupancy == "Empty":
             system_db["gripper_occupied"] = False
         else:
             system_db["gripper_occupied"] = True
 
+        latest_gripper_status = session.exec(select(mst.ComponentActionLog).join(mst.Component)
+                                       .order_by(mst.ComponentActionLog.timestamp.desc())
+                                       .where(mst.Component.loc0 == 2, 
+                                              mst.ComponentActionLog.status != None)).first()
+        system_db["gripper_status"] = latest_gripper_status.status
+
         # Use the ComponentActionLog to update the clamp_status status.
-        latest_clamp_action = session.exec(select(mst.ComponentActionLog).join(mst.Component)
+        latest_clamp_status = session.exec(select(mst.ComponentActionLog).join(mst.Component)
                                      .order_by(mst.ComponentActionLog.timestamp.desc())
-                                     .where(mst.Component.loc0 == 3)).first()
-        system_db["clamp_status"] = latest_clamp_action.status
-        system_db["clamp_assignment"] = latest_clamp_action.occupancy
+                                     .where(mst.Component.loc0 == 3, 
+                                            mst.ComponentActionLog.status != None)).first()
+        system_db["clamp_status"] = latest_clamp_status.status
+
+        latest_clamp_occupancy = session.exec(select(mst.ComponentActionLog).join(mst.Component)
+                                     .order_by(mst.ComponentActionLog.timestamp.desc())
+                                     .where(mst.Component.loc0 == 3, 
+                                            mst.ComponentActionLog.occupancy != None)).first()
+        system_db["clamp_assignment"] = latest_clamp_occupancy.occupancy
 
         # Sort to each reactor using the ComponentActionLog and Component address
         # Use ReactorUse, ReactionInstance, and ReactorTelemetry to update the reactor dictionary in the sample_db.
-        reactor_actions = session.exec(select(mst.ComponentActionLog).join(mst.Component)
-                                       .order_by(mst.ComponentActionLog.timestamp).where(mst.Component.loc0 == 4))
-        
-        for action in reactor_actions:
-            comp = action.component
-            if comp.loc2 == None:
-                latest_telemetry = session.exec(select(mst.ReactorTelemetry).join(mst.Component)
-                                         .order_by(mst.ReactorTelemetry.timestamp.desc())
-                                         .where(mst.Component.loc1 == comp.loc1)).first()
-                
-                system_db["reactor"][comp.loc1]["Meas. Temperature (C)"] = latest_telemetry.temperature
+        reactors = session.exec(select(mst.Component).where(mst.Component.loc0 == 4))
+        for reactor in reactors:
+            # If reactor.loc2 is not None, then it must be a reactor well, so its occupancy is a sample or empty
+            if reactor.loc2 != None:
+                latest_reactor_action = session.exec(select(mst.ComponentActionLog)
+                                                    .join(mst.Component)
+                                                    .order_by(mst.ComponentActionLog.timestamp.desc())
+                                                    .where(mst.Component.loc0 == 4, 
+                                                            mst.Component.loc1 == reactor.loc1,
+                                                            mst.Component.loc2 == reactor.loc2, 
+                                                            mst.ComponentActionLog.occupancy != None)).first()
+                system_db["reactor"][reactor.loc1][reactor.loc2]["Assignment"] = latest_reactor_action.occupancy
+                # After setting the reactor occupancy, get the hat status.
+                latest_hat_status = session.exec(select(mst.ComponentActionLog.status)
+                                                .join(mst.Component)
+                                                .order_by(mst.ComponentActionLog.timestamp.desc())
+                                                .where(mst.Component.loc0 == 4, 
+                                                        mst.Component.loc1 == reactor.loc1,
+                                                        mst.Component.loc2 == reactor.loc2,
+                                                        mst.ComponentActionLog.status != None,  
+                                                        mst.ComponentActionLog.status.startswith("Hat Status"))).first()
+                status = latest_hat_status.split()[2]
+                system_db["reactor"][reactor.loc1][reactor.loc2]["Hat Status"] = status
 
-                task = action.task_schedule
-                if task != None:
-                    print("TASK EXISTS, target temp: ", task.target_temp)
-                    if task.task_type == "pre_heat_reactor":
-                        system_db["reactor"][comp.loc1]["Set Temperature (C)"] = task.target_temp
-                        system_db["reactor"][comp.loc1]["Temperature (C)"] = latest_telemetry.temperature
-                    else:
-                        system_db["reactor"][comp.loc1]["Set Temperature (C)"] = task.target_temp
-                        system_db["reactor"][comp.loc1]["Temperature (C)"] = None
+            # If reactor.loc2 is None, then it must be the reactor block component, so its occupancy is a set temperature.
             else:
-                system_db["reactor"][comp.loc1][comp.loc2]["Assignment"] = action.occupancy
+                latest_reactor_action = session.exec(select(mst.ComponentActionLog)
+                                                    .join(mst.Component)
+                                                    .order_by(mst.ComponentActionLog.timestamp.desc())
+                                                    .where(mst.Component.loc0 == 4, 
+                                                            mst.Component.loc1 == reactor.loc1,
+                                                            mst.Component.loc2 == reactor.loc2, 
+                                                            mst.ComponentActionLog.status != None)).first()
+                if latest_reactor_action.occupancy != None:
+                    float_temp = float(latest_reactor_action.occupancy)
+                else:
+                    float_temp = None
+
+                if latest_reactor_action.status == "Set Temperature (C)":
+                    system_db["reactor"][reactor.loc1]["Set Temperature (C)"] = float_temp
+                elif latest_reactor_action.status == "Meas. Temperature (C)":
+                    system_db["reactor"][reactor.loc1]["Meas. Temperature (C)"] = float_temp
+                else:
+                    Exception("Unknown reactor block status.")
+        
+        
+        # reactor_actions = session.exec(select(mst.ComponentActionLog).join(mst.Component)
+        #                                .order_by(mst.ComponentActionLog.timestamp).where(mst.Component.loc0 == 4))
+        
+        # for action in reactor_actions:
+        #     comp = action.component
+        #     if comp.loc2 == None:
+        #         latest_telemetry = session.exec(select(mst.ReactorTelemetry).join(mst.Component)
+        #                                  .order_by(mst.ReactorTelemetry.timestamp.desc())
+        #                                  .where(mst.Component.loc1 == comp.loc1)).first()
+                
+        #         system_db["reactor"][comp.loc1]["Meas. Temperature (C)"] = latest_telemetry.temperature
+
+                
+        #         task = action.task_schedule
+        #         if task != None:
+        #             # print("TASK EXISTS, target temp: ", task.target_temp)
+        #             system_db["reactor"][comp.loc1]["Set Temperature (C)"] = task.target_temp
+        #     else:
+        #         system_db["reactor"][comp.loc1][comp.loc2]["Assignment"] = action.occupancy
 
         # For each element in the system_db key ring, find their associated component actions in the SQL table.
         # After that, assign their mutex to the key ring to get the most up to date mutex.
@@ -494,14 +699,17 @@ def create_system_db_from_SQL(engine):
             if key != "Arm&Clamp":
                 latest_key_action = session.exec(select(mst.ComponentActionLog).join(mst.Component)
                                            .order_by(mst.ComponentActionLog.timestamp.desc())
-                                           .where(mst.Component.name == key)).first()
+                                           .where(mst.Component.name == key, 
+                                                  mst.ComponentActionLog.mutex != None)).first()
             # The arm/gripper and clamp will always share the same mutex since if one is in use, the other cannot be used
             else:
                 latest_key_action = session.exec(select(mst.ComponentActionLog).join(mst.Component)
                                            .order_by(mst.ComponentActionLog.timestamp.desc())
-                                           .where(mst.Component.name == "Gripper")).first()
-            
-                system_db["KeyRing"][key] = latest_key_action.mutex
+                                           .where(mst.Component.name == "Gripper", 
+                                                  mst.ComponentActionLog.mutex != None)).first()
+
+
+            system_db["KeyRing"][key] = latest_key_action.mutex
 
         return system_db
 
@@ -561,7 +769,7 @@ def create_fluid_db_from_SQL(engine):
                 latest_event = session.exec(select(mst.FluidEventLog).join(mst.FluidConfig)
                                             .order_by(mst.FluidEventLog.timestamp.desc())
                                             .where(mst.FluidConfig.key == fluid.key)).first()
-                print("LATEST FLUID EVENT: ", latest_event)
+                # print("LATEST FLUID EVENT: ", latest_event)
                 sub_db["Fluid Name"] = fluid.name
                 sub_db["Volume (mL)"] = latest_event.volume
                 syringe_pump = fluid.component
@@ -594,8 +802,8 @@ def create_reactor_db_from_SQL(engine):
             for instance in reaction_instances:
                 temps.append(instance.reaction_temperature)
                 durations.append(instance.reaction_duration)
-            list_of_react_durations.append(temps)
-            list_of_temperatures.append(durations)
+            list_of_react_durations.append(durations)
+            list_of_temperatures.append(temps)
             batch_ids.append(use.batch_id)
 
         reactors_required = np.array(reactors_required)
@@ -663,15 +871,22 @@ def create_unitops_db_from_SQL(engine):
     
 def create_db_from_SQL(engine):
     with Session(engine) as session:
-        create_system_db_from_SQL(engine)
-        create_Cu_BTC_sample_db_from_SQL(engine)
-        create_fluid_db_from_SQL(engine)
-        create_reactor_db_from_SQL(engine)
-        create_unitops_db_from_SQL(engine)
+        system_db = create_system_db_from_SQL(engine)
+        sample_db = create_Cu_BTC_sample_db_from_SQL(engine)
+        fluid_db = create_fluid_db_from_SQL(engine)
+        reactor_db = create_reactor_db_from_SQL(engine)
+        unitops_db = create_unitops_db_from_SQL(engine)
+        return system_db, sample_db, fluid_db, reactor_db, unitops_db
+
+def get_table(engine, table_name):
+    with engine.connect() as connection:
+        #sqlalchemy_object = session.exec(select(table_class))
+        dataframe = pd.read_sql_table(table_name, connection)
+        return dataframe
 
 def main():
     # Cu_BTC Experiment
-    print("Initializing local databases")
+    # print("Initializing local databases")
     experiment = Cu_BTC()
     batch_id = 0
     engine = initialize_SQL_tables()
@@ -687,7 +902,7 @@ def main():
     update_vial_rack(engine, address= [1, 0, 1], task_id= None, 
                      occupancy= "Unassigned", mutex= "Available")
     system_db = create_system_db_from_SQL(engine)
-    print("SYSTEM DB: ", system_db)
+    # print("SYSTEM DB: ", system_db)
 
 if __name__ == "__main__":
     main()

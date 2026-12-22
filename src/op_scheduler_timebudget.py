@@ -10,6 +10,8 @@ from .schedule_plotter import plot_gantt_chart
 
 import copy
 
+from src.sql_auto_updating import UnitOpsDataFrame
+
 #TODO encode some logic for the case where there are more reactions at the same temperature than there are positions in the same reactor!!!
 def reactor_use_assignment(reactor_df, number_of_reactors, positions_in_reactor):
   """
@@ -77,7 +79,7 @@ def reactor_use_assignment(reactor_df, number_of_reactors, positions_in_reactor)
 
   return reactor_df
 
-def assign_reactors(unit_ops_df, number_of_reactors, positions_in_reactor, batch):
+def assign_reactors(unit_ops_df, number_of_reactors, positions_in_reactor, batch= 0):
   """
   Read the unit operations dataframe and assign reactor IDs to each react operation
 
@@ -275,12 +277,13 @@ def create_unit_ops_df(sample_db,
 
 
     header = ["Sample Name", "UnitOP", "Duration (Ds)", "Reactor", "Reactor Temperature (C)", "Batch Number"]
-    unit_ops_df = pd.DataFrame(columns = header)
+    unit_ops_df = UnitOpsDataFrame(columns = header)
     for key in sample_db.keys():
         
         if Add_fluids == True:
             sub_df = pd.DataFrame([[key, "add_fluids", 2*6, None, 0, batch]], columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
 
         if React == True:
             temp = sample_db[key]["Temperature (C)"] 
@@ -288,6 +291,7 @@ def create_unit_ops_df(sample_db,
 
             sub_df = pd.DataFrame([[key, "react", time*6, None, temp, batch]], columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
 
         for i in range(Wash_Cycles):
             sub_df = pd.DataFrame([[key, f"centrifuge_{i}", 40*6, None, 0, batch],
@@ -297,6 +301,7 @@ def create_unit_ops_df(sample_db,
                                    [key, f"rack_hold_{i}", 24*60*6, None, 0, batch]], 
                                    columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
 
         if Dry == True:
             sub_df = pd.DataFrame([[key, f"centrifuge_{0+Wash_Cycles}", 40*6, None, 0, batch],
@@ -304,19 +309,23 @@ def create_unit_ops_df(sample_db,
                                    [key, "dry", 24*60*6, None, 100, batch]], 
                                    columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
            
 
         if Centrifuge == True:
             sub_df = pd.DataFrame([[key, "centrifuge", 40*6, None, 0, batch]], columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
 
         if Remove_supernatent == True:
             sub_df = pd.DataFrame([[key, "rm_supernatent", 2*6, None, 0, batch]], columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
         
         if Sonicate == True:
             sub_df = pd.DataFrame([[key, "sonicate", 60*6, None, 0, batch]], columns = header)
             unit_ops_df = pd.concat([unit_ops_df, sub_df])
+            unit_ops_df = UnitOpsDataFrame(unit_ops_df)
 
     unit_ops_df["Status"] = "To Do"
 
@@ -1010,6 +1019,7 @@ def interleave_reactor_preheating(unit_ops_df, heating_rate):
 
   # Concatenate the original DataFrame with the new rows DataFrame
   unit_ops_df = pd.concat([unit_ops_df, new_rows_df]).sort_values(by=['Start Time (Ds)']).reset_index(drop=True)
+  unit_ops_df = UnitOpsDataFrame(unit_ops_df)
 
   # Identify 'pre_heat_reactor' and 'react' steps with the same reactor and temperature
   pre_heat_rows = unit_ops_df[unit_ops_df['UnitOP'] == 'pre_heat_reactor']

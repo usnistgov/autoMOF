@@ -4,6 +4,8 @@ import numpy as np
 from src.ternary_composition_utils import random_ternary_composition, generate_simplex_grid
 from src.op_scheduler import create_unit_ops_df, assign_reactors, solve_job_shop_schedule
 
+import src.sql_auto_updating as sau
+
 class Experiment():
     """"Base class for all experiments"""
     
@@ -36,7 +38,10 @@ class Experiment():
         sample_addresses = np.zeros(shape=(self.initial_samples, 3), dtype=int)
 
         for ID, address in zip(sample_codes, sample_addresses):
-            sub_db = {"Sample ID": ID, "Address": address}
+            # sub_db = {"Sample ID": ID, "Address": address}
+            sub_db = sau.InternalSampleDict()
+            sub_db["Sample ID"] = ID
+            sub_db["Address"] = address
 
             self.sample_db[ID] = sub_db
         #TODO: push sample db to Cordra
@@ -313,9 +318,9 @@ class Cu_BTC(Experiment):
         # temperatures = np.random.uniform(20, 25, entries)
         temperatures = np.repeat(temperatures, self.batch_size) #NOTE only works if total_samples is divisible by batch_size
 
-        times = np.random.uniform(np.log10(180), np.log10(1440), self.initial_samples)
+        # times = np.random.uniform(np.log10(180), np.log10(1440), self.initial_samples)
         # times = np.random.uniform(np.log10(10), np.log10(11), self.initial_samples)
-        # times = np.random.uniform(np.log10(.5), np.log10(20.1), self.initial_samples)
+        times = np.random.uniform(np.log10(.5), np.log10(2.1), self.initial_samples)
         times = np.power(10, times)
         arg = np.argmin(temperatures)
         arg2 = np.argsort(temperatures)[1]
@@ -432,32 +437,61 @@ class Cu_BTC(Experiment):
     
 
     def initialize_fluid_db(self):
+        # Creating the internal fluid dictionaries with overriden dictionary definitions.
+        cu_sub_dict = sau.InternalFluidDict()
+        cu_sub_dict["Fluid Name"] = "Cu Nitrate"
+        cu_sub_dict["Volume (mL)"] = 120.0
+        cu_sub_dict["Address"] = np.array([5, 2, 0]) # Syringe Pump, Pump index, splitter valve position
+        cu_sub_dict["Purged"] = True
+        cu_sub_dict["Purg Vol."] = 1.6
+        cu_sub_dict["Empty threshold"] = 10 # mL
+        cu_sub_dict["Concentration (mol/L)"] = 1.999677151
+        self.fluid_db["Cu Solution"] = cu_sub_dict
 
-        self.fluid_db["Cu Solution"] = {"Fluid Name": "Cu Nitrate",
-                                "Volume (mL)": 120.0,
-                                "Address": np.array([5, 2, 0]), # Syringe Pump, Pump index, splitter valve position
-                                "Purged": True,
-                                "Purg Vol.": 1.6,
-                                "Empty threshold": 10, # mL
-                                "Concentration (mol/L)": 1.999677151
-                                }
+        btc_sub_dict = sau.InternalFluidDict()
+        btc_sub_dict["Fluid Name"] = "BTC Solution"
+        btc_sub_dict["Volume (mL)"] = 100.0
+        btc_sub_dict["Address"] = np.array([5, 5, 0]) # Syringe Pump, Pump index, splitter valve position
+        btc_sub_dict["Purged"] = True
+        btc_sub_dict["Purg Vol."] = 1.8
+        btc_sub_dict["Empty threshold"] = 10 # mL
+        btc_sub_dict["Concentration (mol/L)"] = 0.2
+        self.fluid_db["BTC Solution"] = btc_sub_dict
+
+        solvent_sub_dict = sau.InternalFluidDict()
+        solvent_sub_dict["Fluid Name"] = "Water"
+        solvent_sub_dict["Volume (mL)"] = 300.0
+        solvent_sub_dict["Address"] = np.array([5, 4, 0]) # Syringe Pump, Pump index, splitter valve position
+        solvent_sub_dict["Purged"] = True
+        solvent_sub_dict["Purg Vol."] = 1.7
+        solvent_sub_dict["Empty threshold"] = 10 # mL
+        self.fluid_db["Solvent Mixture"] = solvent_sub_dict
+    
+        # self.fluid_db["Cu Solution"] = {"Fluid Name": "Cu Nitrate",
+        #                         "Volume (mL)": 120.0,
+        #                         "Address": np.array([5, 2, 0]), # Syringe Pump, Pump index, splitter valve position
+        #                         "Purged": True,
+        #                         "Purg Vol.": 1.6,
+        #                         "Empty threshold": 10, # mL
+        #                         "Concentration (mol/L)": 1.999677151
+        #                         }
         
-        self.fluid_db["BTC Solution"] = {"Fluid Name": "BTC Solution",
-                                "Volume (mL)": 100.0,
-                                "Address": np.array([5, 5, 0]), # Syringe Pump, Pump index, splitter valve position
-                                "Purged": True,
-                                "Purg Vol.": 1.8,
-                                "Empty threshold": 10, # mL
-                                "Concentration (mol/L)": 0.2
-                                }
+        # self.fluid_db["BTC Solution"] = {"Fluid Name": "BTC Solution",
+        #                         "Volume (mL)": 100.0,
+        #                         "Address": np.array([5, 5, 0]), # Syringe Pump, Pump index, splitter valve position
+        #                         "Purged": True,
+        #                         "Purg Vol.": 1.8,
+        #                         "Empty threshold": 10, # mL
+        #                         "Concentration (mol/L)": 0.2
+        #                         }
 
-        self.fluid_db["Solvent Mixture"] = {"Fluid Name": "Water",
-                                "Volume (mL)": 300.0,
-                                "Address": np.array([5, 4, 0]), # Syringe Pump, Pump index, splitter valve position
-                                "Purged": True,
-                                "Purg Vol.": 1.7,
-                                "Empty threshold": 10 # mL
-                                }
+        # self.fluid_db["Solvent Mixture"] = {"Fluid Name": "Water",
+        #                         "Volume (mL)": 300.0,
+        #                         "Address": np.array([5, 4, 0]), # Syringe Pump, Pump index, splitter valve position
+        #                         "Purged": True,
+        #                         "Purg Vol.": 1.7,
+        #                         "Empty threshold": 10 # mL
+        #                         }
         #TODO: push fluid db to Cordra
 
 

@@ -1,6 +1,6 @@
 import numpy as np
 
-from north import NorthC9
+# from north import NorthC9
 from . import omega7523_interface as om
 
 import time 
@@ -78,3 +78,11 @@ def Reactor_ready_check(t8, channel, target_temperature, tolerance = 5):
         ready = False
 
     return ready
+
+def main():
+    from src.dummy_t2 import dummy_t2
+    t2 = dummy_t2()
+    hold_temp(t2, "Test", 456.0)
+
+if __name__ == "__main__":
+    main()
