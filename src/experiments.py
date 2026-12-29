@@ -302,45 +302,60 @@ class Ternary_colordemo(Experiment):
 class Cu_BTC(Experiment):
 
 
-    def __init__(self, initial_samples = 16, batch_size = 4):
+    def __init__(self, initial_samples = 16, batch_size = 4, initial_times = None, 
+                 initial_temps = None, initial_CU = None, initial_BTC = None):
         super().__init__(initial_samples=initial_samples, batch_size=batch_size)
-        self.initialize_target_compositions()
+        self.initialize_target_compositions(initial_CU, initial_BTC)
         self.initialize_fluid_db()
         self.define_experiment_conditions()
-        self.initialize_reaction_conditions()
+        self.initialize_reaction_conditions(initial_times, initial_temps)
         # self.build_unit_ops_df()
 
-    def initialize_reaction_conditions(self):
-        entries = self.initial_samples // self.batch_size
+    def initialize_reaction_conditions(self, initial_times, initial_temps):
+        if initial_temps != None:
+            temperatures = initial_temps
+        else:
+            entries = self.initial_samples // self.batch_size
 
-        temperatures = np.random.uniform(40, 90, self.initial_samples)
-        # temperatures = np.random.uniform(60, 80, entries)
-        # temperatures = np.random.uniform(20, 25, entries)
-        temperatures = np.repeat(temperatures, self.batch_size) #NOTE only works if total_samples is divisible by batch_size
+            temperatures = np.random.uniform(40, 90, self.initial_samples)
+            # temperatures = np.random.uniform(60, 80, entries)
+            # temperatures = np.random.uniform(20, 25, entries)
+            temperatures = np.repeat(temperatures, self.batch_size) #NOTE only works if total_samples is divisible by batch_size
 
-        # times = np.random.uniform(np.log10(180), np.log10(1440), self.initial_samples)
-        # times = np.random.uniform(np.log10(10), np.log10(11), self.initial_samples)
-        times = np.random.uniform(np.log10(.5), np.log10(2.1), self.initial_samples)
-        times = np.power(10, times)
-        arg = np.argmin(temperatures)
-        arg2 = np.argsort(temperatures)[1]
-        # times[arg] = 17.5 * 60 #17.5 hours --> mins
-        # times[arg2] = 17.4 * 60 #17 hours --> mins
+        if initial_times != None:
+            times = initial_times
+        else:
+            # times = np.random.uniform(np.log10(180), np.log10(1440), self.initial_samples)
+            # times = np.random.uniform(np.log10(10), np.log10(11), self.initial_samples)
+            times = np.random.uniform(np.log10(.5), np.log10(2.1), self.initial_samples)
+            times = np.power(10, times)
+            arg = np.argmin(temperatures)
+            arg2 = np.argsort(temperatures)[1]
+            # times[arg] = 17.5 * 60 #17.5 hours --> mins
+            # times[arg2] = 17.4 * 60 #17 hours --> mins
 
         for key, temp, time in zip(self.sample_db.keys(), temperatures, times):
             self.sample_db[key]["Temperature (C)"] = temp
             self.sample_db[key]["Reaction Time (min)"] = time
 
 
-    def initialize_target_compositions(self): 
-        min_Cu_concentration = 0.5 #mol/L
-        max_Cu_concentration = 2.0 #mol/L
+    def initialize_target_compositions(self, initial_CU, initial_BTC): 
+        if initial_CU == None:
+            min_Cu_concentration = 0.5 #mol/L
+            max_Cu_concentration = 2.0 #mol/L
+            Cu_concentrations = np.random.uniform(min_Cu_concentration, max_Cu_concentration, self.initial_samples)
+        else:
+            Cu_concentrations = initial_CU
 
-        Cu_concentrations = np.random.uniform(min_Cu_concentration, max_Cu_concentration, self.initial_samples)
+        if initial_BTC == None:
+            Btc_concentrations = np.zeros(self.initial_samples) + 0.2
+        else:
+            Btc_concentrations = initial_BTC
         
-        for key, Cu_conc in zip(self.sample_db.keys(), Cu_concentrations):
-            self.sample_db[key]["Target Cu Solution Concentration (mol/L)"] = Cu_conc
-            self.sample_db[key]["Target BTC Solution Concentration (mol/L)"] = 0.2
+        for key, CU_conc, BTC_conc in zip(self.sample_db.keys(), Cu_concentrations, Btc_concentrations):
+            self.sample_db[key]["Target Cu Solution Concentration (mol/L)"] = CU_conc
+            self.sample_db[key]["Target BTC Solution Concentration (mol/L)"] = BTC_conc
+
         #TODO: push sample db to Cordra
 
     def define_experiment_conditions(self):
