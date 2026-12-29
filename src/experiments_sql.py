@@ -540,6 +540,41 @@ def set_barcode(engine, barcode, sample_id):
         session.add(sample)
         session.commit()
 
+def get_fluid_config(engine, fluid_name):
+    with Session(engine) as session:
+        fluid_config = session.exec(select(mst.FluidConfig)
+                                .where(mst.FluidConfig.name == fluid_name)).first()
+        return fluid_config
+
+def get_component(engine, address):
+    with Session(engine) as session:
+        component = session.exec(
+            select(mst.Component)
+            .where(
+                mst.Component.loc0 == int(address[0]),
+                mst.Component.loc1 == int(address[1]),
+                mst.Component.loc2 == int(address[2])
+            )
+            ).one()
+        return component
+
+def get_sample_info(engine, sample_id):
+    with Session(engine) as session:
+        sample = session.exec(
+            select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)
+        ).one()
+        return sample
+
+def get_latest_task_action(engine, sample, task_status):
+    with Session(engine) as session:
+        task_action = session.exec(
+            select(mst.TaskAction).order_by(mst.TaskAction.timestamp.desc()).where(
+                mst.TaskAction.task_status == task_status,
+                mst.TaskAction.sample_id == sample.id
+            )
+        ).first()
+        return task_action
+
 def create_system_db_from_SQL(engine):
     with Session(engine) as session:
         from src.system_db_setup import create_system_db

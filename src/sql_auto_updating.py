@@ -3,7 +3,7 @@ from typing import Any, Iterable
 import pandas as pd
 from pandas.core.indexing import _iLocIndexer, _LocIndexer 
 import src.experiments_sql as esql
-import src.sql_tables as mst
+# import src.sql_tables as mst
 from sqlmodel import Session, select
 import numpy as np
 # Get the Pipette and Vial Rack Arrays to match indexes to array positions
@@ -38,8 +38,8 @@ class InternalFluidDict(dict):
                     fluid_name = dict.__getitem__(self, "Fluid Name")
                     # There could be multiple found configs for each batch, 
                     # but they will all have the same key.
-                    fluid_key = session.exec(select(mst.FluidConfig.key)
-                                            .where(mst.FluidConfig.name == fluid_name)).first()
+                    fluid_config = esql.get_fluid_config(ENGINE, fluid_name)
+                    fluid_key = fluid_config.key
                     esql.append_fluid_event(ENGINE, purge_status, volume, fluid_key)
                     dict.__setitem__(self, key, value)
 
@@ -50,8 +50,8 @@ class InternalFluidDict(dict):
                     fluid_name = dict.__getitem__(self, "Fluid Name")
                     # There could be multiple found configs for each batch, 
                     # but they will all have the same key.
-                    fluid_key = session.exec(select(mst.FluidConfig.key)
-                                            .where(mst.FluidConfig.name == fluid_name)).first()
+                    fluid_config = esql.get_fluid_config(ENGINE, fluid_name)
+                    fluid_key = fluid_config.key
                     esql.append_fluid_event(ENGINE, purge_status, volume, fluid_key)
 
                 else:
@@ -79,13 +79,9 @@ class InternalSampleDict(dict):
             with Session(ENGINE) as session:
                 sample_id = dict.__getitem__(self, "Sample ID")
                 if key == "Address":
-                    component = session.exec(select(mst.Component)
-                                                  .where(mst.Component.loc0 == int(value[0]), 
-                                                         mst.Component.loc1 == int(value[1]), 
-                                                         mst.Component.loc2 == int(value[2]))).one()
-                    sample = session.exec(select(mst.SampleInfo).where(mst.SampleInfo.sample_id == sample_id)).one()
-                    task_action = session.exec(select(mst.TaskAction).order_by(mst.TaskAction.timestamp.desc()).where(mst.TaskAction.task_status == "Running", 
-                                                                        mst.TaskAction.sample_id == sample.id)).first()
+                    component = esql.get_component(ENGINE, value)
+                    sample = esql.get_sample_info(ENGINE, sample_id)
+                    task_action = esql.get_latest_task_action(ENGINE, sample, "Running")
                     esql.append_sample_location(ENGINE, component.name, sample_id, task_action.task_schedule_id)
 
                 elif key == "Empty Weight":
@@ -404,10 +400,7 @@ class InternalBalast(dict):
             with Session(ENGINE) as session:
                 if key == "Address":
                     balast_id = dict.__getitem__(self, "Name")
-                    component = session.exec(select(mst.Component)
-                                                    .where(mst.Component.loc0 == int(value[0]), 
-                                                            mst.Component.loc1 == int(value[1]), 
-                                                            mst.Component.loc2 == int(value[2]))).one()
+                    component = esql.get_component(ENGINE, value)
                     esql.append_balast_location(ENGINE, component.name, balast_id)
         return super().__setitem__(key, value)
 

@@ -1,6 +1,6 @@
 from sqlmodel import Field, Relationship, Session, SQLModel, create_engine, select
 from datetime import UTC, datetime
-
+print("sql_tables is run")
 class Component(SQLModel, table= True):
     id: int | None = Field(default = None, primary_key = True)
     name: str = Field(index = True)
@@ -69,7 +69,7 @@ class ComponentActionLog(SQLModel, table= True):
     # Component actions may not be associated with a specific task, 
     # such as when the component action table is first initialized
     task_schedule_id: int | None = Field(default = None, foreign_key= "taskschedule.id")
-    task_schedule: TaskSchedule = Relationship(back_populates= "comp_actions")
+    task_schedule: "TaskSchedule" = Relationship(back_populates= "comp_actions")
 
 # A single contiguous run of the MOF robot, NOT spanning multiple campaigns. 
 # Only one session can be active at a time.
@@ -120,7 +120,7 @@ class SampleLocation(SQLModel, table= True):
     sample: SampleInfo = Relationship(back_populates= "sample_locations")
     # Tasks associated with the Sample Locations are initially None
     task_schedule_id: int | None = Field(default= None, foreign_key= "taskschedule.id")
-    task_schedule: TaskSchedule = Relationship(back_populates= "sample_locations")
+    task_schedule: "TaskSchedule" = Relationship(back_populates= "sample_locations")
 
 class ReactorUse(SQLModel, table= True):
     id: int | None = Field(default = None, primary_key = True)
