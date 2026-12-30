@@ -9,10 +9,10 @@ import src.sql_auto_updating as sau
 class Experiment():
     """"Base class for all experiments"""
     
-    def __init__(self, initial_samples = 16, batch_size = 4):
+    def __init__(self, initial_samples = 16, flight_size = 4):
         #number of initial samples
         self.initial_samples : int = initial_samples
-        self.batch_size : int = batch_size
+        self.flight_size : int = flight_size
         #sample code length in number of characters
         self.code_length : int = 4 
 
@@ -91,8 +91,8 @@ class Experiment():
 class Ternary_colordemo(Experiment):
     """Class for exploring the ternary compositions for a colormap"""
 
-    def __init__(self, initial_samples = 16, batch_size = 4):
-        super().__init__(initial_samples=initial_samples, batch_size=batch_size)
+    def __init__(self, initial_samples = 16, flight_size = 4):
+        super().__init__(initial_samples=initial_samples, flight_size=flight_size)
         self.initialize_target_compositions()
         self.define_experiment_conditions()
         self.initalize_fluid_db()
@@ -302,9 +302,9 @@ class Ternary_colordemo(Experiment):
 class Cu_BTC(Experiment):
 
 
-    def __init__(self, initial_samples = 16, batch_size = 4, initial_times = None, 
+    def __init__(self, initial_samples = 16, flight_size = 4, initial_times = None, 
                  initial_temps = None, initial_CU = None, initial_BTC = None):
-        super().__init__(initial_samples=initial_samples, batch_size=batch_size)
+        super().__init__(initial_samples=initial_samples, flight_size=flight_size)
         self.initialize_target_compositions(initial_CU, initial_BTC)
         self.initialize_fluid_db()
         self.define_experiment_conditions()
@@ -315,12 +315,12 @@ class Cu_BTC(Experiment):
         if initial_temps != None:
             temperatures = initial_temps
         else:
-            entries = self.initial_samples // self.batch_size
+            entries = self.initial_samples // self.flight_size
 
             temperatures = np.random.uniform(40, 90, self.initial_samples)
             # temperatures = np.random.uniform(60, 80, entries)
             # temperatures = np.random.uniform(20, 25, entries)
-            temperatures = np.repeat(temperatures, self.batch_size) #NOTE only works if total_samples is divisible by batch_size
+            temperatures = np.repeat(temperatures, self.flight_size) #NOTE only works if total_samples is divisible by flight_size
 
         if initial_times != None:
             times = initial_times

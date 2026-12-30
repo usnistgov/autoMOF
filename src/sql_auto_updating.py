@@ -3,8 +3,6 @@ from typing import Any, Iterable
 import pandas as pd
 from pandas.core.indexing import _iLocIndexer, _LocIndexer 
 import src.experiments_sql as esql
-# import src.sql_tables as mst
-from sqlmodel import Session, select
 import numpy as np
 # Get the Pipette and Vial Rack Arrays to match indexes to array positions
 from src.pipette_traking import pipette_array, needle_array
@@ -30,32 +28,31 @@ class InternalFluidDict(dict):
 
     def __setitem__(self, key, value):
         if not self.initializing:
-            with Session(ENGINE) as session:
-                if key == "Volume (mL)":
-                    purge_status = dict.__getitem__(self, "Purged")
-                    volume = value
-                    # Relating the fluid name to the fluid key.
-                    fluid_name = dict.__getitem__(self, "Fluid Name")
-                    # There could be multiple found configs for each batch, 
-                    # but they will all have the same key.
-                    fluid_config = esql.get_fluid_config(ENGINE, fluid_name)
-                    fluid_key = fluid_config.key
-                    esql.append_fluid_event(ENGINE, purge_status, volume, fluid_key)
-                    dict.__setitem__(self, key, value)
+            if key == "Volume (mL)":
+                purge_status = dict.__getitem__(self, "Purged")
+                volume = value
+                # Relating the fluid name to the fluid key.
+                fluid_name = dict.__getitem__(self, "Fluid Name")
+                # There could be multiple found configs for each batch, 
+                # but they will all have the same key.
+                fluid_config = esql.get_fluid_config(ENGINE, fluid_name)
+                fluid_key = fluid_config.key
+                esql.append_fluid_event(ENGINE, purge_status, volume, fluid_key)
+                dict.__setitem__(self, key, value)
 
-                elif key == "Purged":
-                    purge_status = value
-                    volume = dict.__getitem__(self, "Volume (mL)")
-                    # Relating the fluid name to the fluid key.
-                    fluid_name = dict.__getitem__(self, "Fluid Name")
-                    # There could be multiple found configs for each batch, 
-                    # but they will all have the same key.
-                    fluid_config = esql.get_fluid_config(ENGINE, fluid_name)
-                    fluid_key = fluid_config.key
-                    esql.append_fluid_event(ENGINE, purge_status, volume, fluid_key)
+            elif key == "Purged":
+                purge_status = value
+                volume = dict.__getitem__(self, "Volume (mL)")
+                # Relating the fluid name to the fluid key.
+                fluid_name = dict.__getitem__(self, "Fluid Name")
+                # There could be multiple found configs for each batch, 
+                # but they will all have the same key.
+                fluid_config = esql.get_fluid_config(ENGINE, fluid_name)
+                fluid_key = fluid_config.key
+                esql.append_fluid_event(ENGINE, purge_status, volume, fluid_key)
 
-                else:
-                    Exception("Real time update of static value.")
+            else:
+                Exception("Real time update of static value.")
         dict.__setitem__(self, key, value)
 
 class InternalSampleDict(dict):
@@ -76,26 +73,25 @@ class InternalSampleDict(dict):
 
     def __setitem__(self, key, value):
         if not self.initializing:
-            with Session(ENGINE) as session:
-                sample_id = dict.__getitem__(self, "Sample ID")
-                if key == "Address":
-                    component = esql.get_component(ENGINE, value)
-                    sample = esql.get_sample_info(ENGINE, sample_id)
-                    task_action = esql.get_latest_task_action(ENGINE, sample, "Running")
-                    esql.append_sample_location(ENGINE, component.name, sample_id, task_action.task_schedule_id)
+            sample_id = dict.__getitem__(self, "Sample ID")
+            if key == "Address":
+                component = esql.get_component(ENGINE, value)
+                sample = esql.get_sample_info(ENGINE, sample_id)
+                task_action = esql.get_latest_task_action(ENGINE, sample, "Running")
+                esql.append_sample_location(ENGINE, component.name, sample_id, task_action.task_schedule_id)
 
-                elif key == "Empty Weight":
-                    esql.set_empty_weight(ENGINE, value, sample_id)
+            elif key == "Empty Weight":
+                esql.set_empty_weight(ENGINE, value, sample_id)
 
-                elif key == "Weighed Composition (g)":
-                    esql.set_weighed_compositions(ENGINE, value, sample_id)
+            elif key == "Weighed Composition (g)":
+                esql.set_weighed_compositions(ENGINE, value, sample_id)
 
-                elif key == "Barcode":
-                    esql.set_barcode(ENGINE, value, sample_id)
+            elif key == "Barcode":
+                esql.set_barcode(ENGINE, value, sample_id)
 
-                else:
-                    print("HIT AN EXCEPTION INSIDE INTERNAL SAMPLE DICT. unknown key: ", key)
-                    Exception("Real time update of static value.")
+            else:
+                print("HIT AN EXCEPTION INSIDE INTERNAL SAMPLE DICT. unknown key: ", key)
+                Exception("Real time update of static value.")
         dict.__setitem__(self, key, value)
 
 # Dictionaries for system_db
@@ -397,11 +393,10 @@ class InternalBalast(dict):
 
     def __setitem__(self, key, value):
         if not self.initializing:
-            with Session(ENGINE) as session:
-                if key == "Address":
-                    balast_id = dict.__getitem__(self, "Name")
-                    component = esql.get_component(ENGINE, value)
-                    esql.append_balast_location(ENGINE, component.name, balast_id)
+            if key == "Address":
+                balast_id = dict.__getitem__(self, "Name")
+                component = esql.get_component(ENGINE, value)
+                esql.append_balast_location(ENGINE, component.name, balast_id)
         return super().__setitem__(key, value)
 
 # def create_balast_info(batch_num, num_balast = 3):
